@@ -24,7 +24,7 @@ app.use('/api/*', skipAuthForPaths(['/api/auth/check-nickname']));
 app.get('/', (c) => {
   return c.json({
     name: 'Penpal GPT API',
-    version: '2.0.0',
+    version: '2.1.0',
     description: 'Backend API for Penpal GPTs App',
     endpoints: {
       auth: {
@@ -53,6 +53,10 @@ app.get('/', (c) => {
       chat: {
         'GET /api/messages/:matchId': 'Get conversation',
         'POST /api/messages': 'Send message',
+        'GET /api/messages/unread/:userId': 'Get unread messages',
+        'PATCH /api/messages/:messageId/read': 'Mark message as read',
+        'POST /api/messages/:matchId/read-all': 'Mark all messages as read',
+        'GET /api/messages/:matchId/context': 'Get reply context (for GPTs)',
       },
     },
   });
