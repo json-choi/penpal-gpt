@@ -4,7 +4,8 @@ import { relations } from 'drizzle-orm';
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
-  email: text('email').notNull().unique(),
+  nickname: text('nickname').notNull().unique(),
+  email: text('email').unique(),
   name: text('name').notNull(),
   personalityType: text('personality_type'),
   personalityScores: jsonb('personality_scores').$type<Record<string, number>>(),

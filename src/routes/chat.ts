@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { db } from '../db';
 import { messages, matches, users } from '../db/schema';
 import { eq, and, desc } from 'drizzle-orm';
-import { suggestConversationTopics } from '../lib/gpt';
 
 const chat = new Hono();
 
@@ -35,6 +34,7 @@ chat.get('/:matchId', async (c) => {
       sender: {
         id: users.id,
         name: users.name,
+        nickname: users.nickname,
       },
     })
     .from(messages)
@@ -77,29 +77,6 @@ chat.post('/', async (c) => {
     .returning();
 
   return c.json(newMessage, 201);
-});
-
-chat.get('/:matchId/topics', async (c) => {
-  const matchId = c.req.param('matchId');
-
-  const [existingMatch] = await db.select().from(matches).where(eq(matches.id, matchId));
-
-  if (!existingMatch) {
-    return c.json({ error: 'Match not found' }, 404 });
-  }
-
-  const [user1] = await db.select().from(users).where(eq(users.id, existingMatch.user1Id));
-  const [user2] = await db.select().from(users).where(eq(users.id, existingMatch.user2Id));
-
-  const topics = await suggestConversationTopics(
-    user1.interests || [],
-    user2.interests || [],
-    user1.personalityType && user2.personalityType
-      ? [user1.personalityType, user2.personalityType]
-      : []
-  );
-
-  return c.json({ topics });
 });
 
 export default chat;

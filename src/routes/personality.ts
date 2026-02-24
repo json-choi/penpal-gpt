@@ -3,18 +3,20 @@ import { z } from 'zod';
 import { db } from '../db';
 import { users } from '../db/schema';
 import { eq } from 'drizzle-orm';
-import { analyzePersonality } from '../lib/gpt';
 
 const personality = new Hono();
 
-const PersonalityTestSchema = z.object({
+const SavePersonalitySchema = z.object({
   userId: z.string().uuid(),
-  responses: z.array(
-    z.object({
-      question: z.string(),
-      answer: z.string(),
-    })
-  ),
+  personalityType: z.string().min(2).max(10),
+  traits: z.object({
+    openness: z.number().min(0).max(100),
+    conscientiousness: z.number().min(0).max(100),
+    extraversion: z.number().min(0).max(100),
+    agreeableness: z.number().min(0).max(100),
+    neuroticism: z.number().min(0).max(100),
+  }).optional(),
+  interests: z.array(z.string()).optional(),
 });
 
 const PERSONALITY_QUESTIONS = [
@@ -74,9 +76,10 @@ personality.get('/questions', (c) => {
   return c.json({ questions: PERSONALITY_QUESTIONS });
 });
 
-personality.post('/submit', async (c) => {
+// Save personality analysis (from GPTs)
+personality.post('/save', async (c) => {
   const body = await c.req.json();
-  const validated = PersonalityTestSchema.parse(body);
+  const validated = SavePersonalitySchema.parse(body);
 
   const [existingUser] = await db.select().from(users).where(eq(users.id, validated.userId));
 
@@ -84,22 +87,22 @@ personality.post('/submit', async (c) => {
     return c.json({ error: 'User not found' }, 404);
   }
 
-  const analysis = await analyzePersonality(validated.responses);
-
   const [updated] = await db
     .update(users)
     .set({
-      personalityType: analysis.type,
-      personalityScores: analysis.traits,
-      interests: analysis.interests,
+      personalityType: validated.personalityType,
+      personalityScores: validated.traits,
+      interests: validated.interests,
       updatedAt: new Date(),
     })
     .where(eq(users.id, validated.userId))
     .returning();
 
   return c.json({
-    user: updated,
-    analysis,
+    userId: updated.id,
+    personalityType: updated.personalityType,
+    personalityScores: updated.personalityScores,
+    interests: updated.interests,
   });
 });
 

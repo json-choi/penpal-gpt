@@ -6,6 +6,8 @@ import user from './routes/user';
 import personality from './routes/personality';
 import match from './routes/match';
 import chat from './routes/chat';
+import auth from './routes/auth';
+import { skipAuthForPaths } from './middleware/auth';
 
 const app = new Hono();
 
@@ -13,23 +15,32 @@ app.use('*', logger());
 app.use('*', cors({
   origin: '*',
   allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization'],
+  allowHeaders: ['Content-Type', 'Authorization', 'X-API-Key'],
 }));
+
+// API Key authentication (skip for check-nickname endpoint)
+app.use('/api/*', skipAuthForPaths(['/api/auth/check-nickname']));
 
 app.get('/', (c) => {
   return c.json({
     name: 'Penpal GPT API',
-    version: '1.0.0',
+    version: '2.0.0',
+    description: 'Backend API for Penpal GPTs App',
     endpoints: {
+      auth: {
+        'GET /api/auth/check-nickname/:nickname': 'Check nickname availability (no auth)',
+        'POST /api/auth/register': 'Register new user',
+        'POST /api/auth/login': 'Login with nickname',
+        'GET /api/auth/user/:id': 'Get user by ID',
+      },
       user: {
-        'POST /api/user': 'Create/update user profile',
         'GET /api/user/:id': 'Get user profile',
         'PATCH /api/user/:id': 'Update user profile',
-        'POST /api/user/:id/introduction': 'Generate introduction',
+        'GET /api/user/nickname/:nickname': 'Get user by nickname',
       },
       personality: {
         'GET /api/personality/questions': 'Get personality test questions',
-        'POST /api/personality/submit': 'Submit personality test',
+        'POST /api/personality/save': 'Save personality analysis',
         'GET /api/personality/:userId': 'Get user personality',
       },
       match: {
@@ -42,12 +53,12 @@ app.get('/', (c) => {
       chat: {
         'GET /api/messages/:matchId': 'Get conversation',
         'POST /api/messages': 'Send message',
-        'GET /api/messages/:matchId/topics': 'Get conversation topics',
       },
     },
   });
 });
 
+app.route('/api/auth', auth);
 app.route('/api/user', user);
 app.route('/api/personality', personality);
 app.route('/api/match', match);

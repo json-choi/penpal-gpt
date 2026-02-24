@@ -3,41 +3,15 @@ import { z } from 'zod';
 import { db } from '../db';
 import { users } from '../db/schema';
 import { eq } from 'drizzle-orm';
-import { generateIntroduction } from '../lib/gpt';
 
 const user = new Hono();
 
-const CreateUserSchema = z.object({
-  email: z.string().email(),
-  name: z.string().min(1),
-  language: z.string().default('en'),
+const UpdateUserSchema = z.object({
+  name: z.string().min(1).optional(),
+  language: z.string().optional(),
   country: z.string().optional(),
   bio: z.string().optional(),
   interests: z.array(z.string()).optional(),
-});
-
-const UpdateUserSchema = CreateUserSchema.partial();
-
-user.post('/', async (c) => {
-  const body = await c.req.json();
-  const validated = CreateUserSchema.parse(body);
-
-  const existing = await db.select().from(users).where(eq(users.email, validated.email));
-
-  if (existing.length > 0) {
-    const [updated] = await db
-      .update(users)
-      .set({
-        ...validated,
-        updatedAt: new Date(),
-      })
-      .where(eq(users.email, validated.email))
-      .returning();
-    return c.json(updated);
-  }
-
-  const [created] = await db.insert(users).values(validated).returning();
-  return c.json(created, 201);
 });
 
 user.get('/:id', async (c) => {
@@ -49,7 +23,17 @@ user.get('/:id', async (c) => {
     return c.json({ error: 'User not found' }, 404);
   }
 
-  return c.json(found);
+  return c.json({
+    userId: found.id,
+    nickname: found.nickname,
+    name: found.name,
+    language: found.language,
+    country: found.country,
+    bio: found.bio,
+    interests: found.interests,
+    personalityType: found.personalityType,
+    personalityScores: found.personalityScores,
+  });
 });
 
 user.patch('/:id', async (c) => {
@@ -72,26 +56,37 @@ user.patch('/:id', async (c) => {
     .where(eq(users.id, id))
     .returning();
 
-  return c.json(updated);
+  return c.json({
+    userId: updated.id,
+    nickname: updated.nickname,
+    name: updated.name,
+    language: updated.language,
+    country: updated.country,
+    bio: updated.bio,
+    interests: updated.interests,
+  });
 });
 
-user.post('/:id/introduction', async (c) => {
-  const id = c.req.param('id');
+// Get user by nickname
+user.get('/nickname/:nickname', async (c) => {
+  const nickname = c.req.param('nickname');
 
-  const [found] = await db.select().from(users).where(eq(users.id, id));
+  const [found] = await db.select().from(users).where(eq(users.nickname, nickname));
 
   if (!found) {
     return c.json({ error: 'User not found' }, 404);
   }
 
-  const introduction = await generateIntroduction(
-    found.name,
-    found.personalityType || 'Unknown',
-    found.interests || [],
-    found.bio || undefined
-  );
-
-  return c.json({ introduction });
+  return c.json({
+    userId: found.id,
+    nickname: found.nickname,
+    name: found.name,
+    language: found.language,
+    country: found.country,
+    bio: found.bio,
+    interests: found.interests,
+    personalityType: found.personalityType,
+  });
 });
 
 export default user;
